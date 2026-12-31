@@ -301,7 +301,7 @@ export const USER_MANUAL_DATA: ManualSection[] = [
           '點擊右側「Run workflow」，選擇 debug（可直接安裝）後按下綠色按鈕開始編譯。',
           '等待約 3～5 分鐘完成後，點進該次執行紀錄，在最下方「Artifacts」下載 SafeVault-Android-APK 壓縮檔，解壓即得 .apk。',
         ],
-        note: '若要產生正式簽章的 release APK（方便日後覆蓋升級保留資料），請於儲存庫 Settings → Secrets and variables → Actions 設定 ANDROID_KEYSTORE_BASE64、ANDROID_KEYSTORE_PASSWORD、ANDROID_KEY_ALIAS 與 ANDROID_KEY_PASSWORD。',
+        note: '若要產生正式簽章的 release APK（方便日後覆蓋升級保留資料、免解除安裝），請於儲存庫 Settings → Secrets and variables → Actions 設定 ANDROID_KEYSTORE_BASE64、ANDROID_KEYSTORE_PASSWORD、ANDROID_KEY_ALIAS 與 ANDROID_KEY_PASSWORD，之後維持預設 auto 執行即可自動簽章。',
       },
     ],
     tags: ['APK', 'Android', 'Capacitor', 'GitHub Actions', '沙盒', '獨立安裝'],

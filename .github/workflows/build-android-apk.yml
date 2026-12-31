@@ -4,13 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       build_type:
-        description: 'APK 類型（debug 可直接安裝；release 需於 Secrets 設定簽章金鑰）'
+        description: 'APK 類型（auto：有設定簽章 Secrets 即自動產生正式簽章 APK，可永久覆蓋升級）'
         required: true
-        default: 'debug'
+        default: 'auto'
         type: choice
         options:
-          - debug
+          - auto
           - release
+          - debug
   push:
     tags:
       - 'v*'
@@ -186,7 +187,7 @@ jobs:
       - name: 11. Build Android APK
         id: build_apk
         env:
-          BUILD_TYPE: ${{ github.event.inputs.build_type || 'debug' }}
+          BUILD_TYPE: ${{ github.event.inputs.build_type || 'auto' }}
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -195,19 +196,31 @@ jobs:
           cd android
           chmod +x gradlew
 
-          if [ "$BUILD_TYPE" = "release" ] && [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
-            echo "Building SIGNED release APK..."
-            echo "$KEYSTORE_BASE64" | base64 --decode > app/release.keystore
+          HAS_SIGNING_SECRETS="false"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            HAS_SIGNING_SECRETS="true"
+          fi
+
+          if [ "$BUILD_TYPE" != "debug" ] && [ "$HAS_SIGNING_SECRETS" = "true" ]; then
+            echo "Building SIGNED release APK (permanent signature for seamless upgrades)..."
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > app/release.keystore
             ./gradlew assembleRelease --no-daemon \
               -Pandroid.injected.signing.store.file="$(pwd)/app/release.keystore" \
               -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
               -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
               -Pandroid.injected.signing.key.password="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
             rm -f app/release.keystore
+            if [ ! -f "app/build/outputs/apk/release/app-release.apk" ]; then
+              echo "::error::找不到已簽章的 app-release.apk，請確認簽章 Secrets 是否正確"
+              ls -la app/build/outputs/apk/release/ || true
+              exit 1
+            fi
             APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
           else
             if [ "$BUILD_TYPE" = "release" ]; then
-              echo "::warning::未設定 Release 簽章 Secrets，改以 debug APK 建置（可直接安裝測試）"
+              echo "::warning::未設定 Release 簽章 Secrets，改以 debug APK 建置（每次簽章不同，無法直接覆蓋升級）"
+            elif [ "$BUILD_TYPE" = "auto" ]; then
+              echo "::notice::尚未設定簽章 Secrets，本次暫以 debug APK 建置；設定 4 組 Secrets 後將自動產出可永久覆蓋升級的 release APK"
             fi
             echo "Building debug APK..."
             ./gradlew assembleDebug --no-daemon
