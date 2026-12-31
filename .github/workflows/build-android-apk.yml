@@ -1,0 +1,165 @@
+name: Build SafeVault Android APK (Capacitor)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'APK 類型（debug 可直接安裝；release 需於 Secrets 設定簽章金鑰）'
+        required: true
+        default: 'debug'
+        type: choice
+        options:
+          - debug
+          - release
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Node.js 24 (required by Capacitor 9)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: 3. Setup Java 21 (Temurin, required by Capacitor Android 9)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: 4. Install dependencies
+        run: npm ci || npm install --legacy-peer-deps
+
+      - name: 5. Build web bundle (dist/)
+        run: npm run build
+
+      - name: 6. Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 7. Generate & sync Capacitor Android project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: 8. Install matching Android SDK platform
+        run: |
+          COMPILE_SDK=$(grep -Eo 'compileSdk(Version)?\s*[:=]?\s*[0-9]+' android/variables.gradle android/app/build.gradle node_modules/@capacitor/android/capacitor/build.gradle 2>/dev/null | grep -Eo '[0-9]+' | sort -rn | head -n1)
+          COMPILE_SDK=${COMPILE_SDK:-37}
+          echo "Detected compileSdk: ${COMPILE_SDK}"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-${COMPILE_SDK}" "platform-tools" || true
+
+      - name: 9. Security hardening & Camera permission in AndroidManifest.xml
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(p, "utf8");
+            if (xml.includes("android:allowBackup=")) {
+              xml = xml.replace(/android:allowBackup="(true|false)"/, "android:allowBackup=\"false\"");
+            } else {
+              xml = xml.replace("<application", "<application\n        android:allowBackup=\"false\"");
+            }
+            if (!xml.includes("android.permission.CAMERA")) {
+              xml = xml.replace("</manifest>", "    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-feature android:name=\"android.hardware.camera\" android:required=\"false\" />\n</manifest>");
+            }
+            fs.writeFileSync(p, xml, "utf8");
+            console.log("Updated AndroidManifest.xml successfully");
+          '
+
+      - name: 10. Apply SafeVault app icon to Android mipmap resources
+        run: |
+          if [ -f "public/pwa-512x512.png" ]; then
+            python3 - <<'PY'
+          import os
+          try:
+              from PIL import Image
+          except ImportError:
+              import subprocess, sys
+              subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", "pillow"])
+              from PIL import Image
+
+          src = Image.open("public/pwa-512x512.png").convert("RGBA")
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          res_root = "android/app/src/main/res"
+          for folder, sz in sizes.items():
+              target_dir = os.path.join(res_root, folder)
+              if os.path.isdir(target_dir):
+                  resized = src.resize((sz, sz), Image.LANCZOS)
+                  resized.save(os.path.join(target_dir, "ic_launcher.png"))
+                  resized.save(os.path.join(target_dir, "ic_launcher_round.png"))
+                  resized.save(os.path.join(target_dir, "ic_launcher_foreground.png"))
+          print("Launcher icons generated from public/pwa-512x512.png")
+          PY
+          fi
+
+      - name: 11. Build Android APK
+        id: build_apk
+        env:
+          BUILD_TYPE: ${{ github.event.inputs.build_type || 'debug' }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+
+          if [ "$BUILD_TYPE" = "release" ] && [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "Building SIGNED release APK..."
+            echo "$KEYSTORE_BASE64" | base64 --decode > app/release.keystore
+            ./gradlew assembleRelease --no-daemon \
+              -Pandroid.injected.signing.store.file="$(pwd)/app/release.keystore" \
+              -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            rm -f app/release.keystore
+            APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          else
+            if [ "$BUILD_TYPE" = "release" ]; then
+              echo "::warning::未設定 Release 簽章 Secrets，改以 debug APK 建置（可直接安裝測試）"
+            fi
+            echo "Building debug APK..."
+            ./gradlew assembleDebug --no-daemon
+            APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          fi
+
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: 12. Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SafeVault-Android-APK
+          path: ${{ steps.build_apk.outputs.apk_path }}
+          retention-days: 30
+
+      - name: 13. Write build summary
+        run: |
+          {
+            echo "## SafeVault Android APK 編譯完成"
+            echo ""
+            echo "- 檔案位置：本頁面下方 **Artifacts → SafeVault-Android-APK**"
+            echo "- 獨立沙盒：已脫離 Chrome Cookie 與網站儲存區，100% 離線運作"
+            echo "- 安全設定：\`android:allowBackup=false\`（禁止自動雲端備份）"
+            echo "- 相機權限：已加入 \`CAMERA\` 權限以支援近場 QR 同步"
+            echo "- 提醒：安裝前請備份 \`.safevault.json\` 加密備份檔！"
+          } >> "$GITHUB_STEP_SUMMARY"

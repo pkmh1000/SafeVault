@@ -45,10 +45,19 @@ import {
 } from '../utils/version';
 import { ChangelogModal } from './ChangelogModal';
 import { UserManualModal } from './UserManualModal';
+import { EncryptedBackupModal } from './EncryptedBackupModal';
 import { AppSettings, VaultPayload } from '../types/vault';
 import { deriveKeyFromPassword, generateSalt } from '../services/cryptoService';
-import { saveVaultPayload, wipeLocalVault, unlockVault, reEncryptVaultWithNewPassword } from '../services/storageService';
-import { usePWAInstall } from '../hooks/usePWAInstall';
+import {
+  saveVaultPayload,
+  wipeLocalVault,
+  unlockVault,
+  reEncryptVaultWithNewPassword,
+  getStorageStatus,
+  requestPersistentStorage,
+  StoragePersistenceStatus,
+} from '../services/storageService';
+import { PWAInstallButton } from './PWAInstallButton';
 import {
   isBiometricsSupported,
   isBiometricsConfigured,
@@ -70,6 +79,11 @@ interface SettingsModalProps {
   onKeyUpdated: (newKey: CryptoKey) => void;
   onLockNow: () => void;
   onOpenManual?: () => void;
+  onImportPayload?: (
+    payload: VaultPayload,
+    strategy: 'replace' | 'merge',
+    summary: string
+  ) => Promise<void>;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -82,6 +96,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onKeyUpdated,
   onLockNow,
   onOpenManual,
+  onImportPayload,
 }) => {
   const [autoLock, setAutoLock] = useState(settings.autoLockMinutes);
   const [clipboardSec, setClipboardSec] = useState(settings.clearClipboardSeconds);
@@ -138,6 +153,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [csvExportSuccessMsg, setCsvExportSuccessMsg] = useState('');
   const [csvExportErrorMsg, setCsvExportErrorMsg] = useState('');
   const [isExportingCSV, setIsExportingCSV] = useState(false);
+  const [showEncryptedBackupModal, setShowEncryptedBackupModal] = useState(false);
+  const [storageStatus, setStorageStatus] = useState<StoragePersistenceStatus | null>(null);
+  const [isRequestingPersist, setIsRequestingPersist] = useState(false);
 
   // In-App Master Password Authorization Modal (取代原生 prompt，絕不洩漏網域名稱且支援星號遮罩)
   interface AuthPromptModalState {
@@ -152,9 +170,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [authModalError, setAuthModalError] = useState('');
   const [authModalLoading, setAuthModalLoading] = useState(false);
 
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
-
   useEffect(() => {
     isBiometricsSupported().then(supported => {
       setBioSupported(supported);
@@ -162,6 +177,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     });
 
     if (isOpen) {
+      getStorageStatus().then(status => setStorageStatus(status));
+
       // 進入設定頁時，背景非侵入式探測伺服器是否有新版本發布
       fetchRemoteVersionInfo().then(remote => {
         if (remote.hasUpdate) {
@@ -1003,6 +1020,68 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             )}
           </div>
 
+          {/* Section: AES-256 Encrypted Backup Export/Import & Storage Persistence */}
+          <div className="p-4 bg-indigo-50/60 rounded-2xl border border-indigo-200/80 space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 text-indigo-950 font-bold text-xs">
+                <Shield className="w-4 h-4 text-indigo-600" />
+                <span>AES-256 加密備份檔（匯出／匯入）</span>
+              </div>
+              <span
+                className={`text-[10px] px-2 py-0.5 font-bold rounded-full border ${
+                  storageStatus?.persisted
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                    : 'bg-amber-100 text-amber-800 border-amber-200'
+                }`}
+              >
+                {storageStatus?.persisted ? '持久儲存：已啟用' : '持久儲存：標準模式'}
+              </span>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              完整打包 <strong>AES-256-GCM 密文容器</strong>（不含明文密碼），可安心存放於雲端硬碟或隨身碟。清除 Chrome 資料、重裝 APK 或換新手機時皆可一鍵匯入還原。
+            </p>
+
+            <div className="p-2.5 rounded-xl bg-white/80 border border-indigo-200/70 text-[11px] text-slate-700 leading-relaxed space-y-0.5">
+              <p>
+                <strong>匯出／匯入預設位置：</strong>裝置的{' '}
+                <code className="px-1 py-0.5 bg-indigo-50 rounded text-indigo-900 font-mono text-[10px]">
+                  下載項目 (Downloads)
+                </code>{' '}
+                資料夾
+              </p>
+              <p className="text-slate-500">
+                檔名格式：<code className="font-mono text-[10px]">SafeVault-Backup-日期-時間.safevault.json</code>（手機亦可點擊「分享」自行選擇雲端或資料夾）
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => setShowEncryptedBackupModal(true)}
+                className="flex-1 min-h-[44px] py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-98 text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+              >
+                <Download className="w-4 h-4" />
+                <span>開啟加密備份匯出／匯入中心</span>
+              </button>
+              {storageStatus?.supported && !storageStatus.persisted && (
+                <button
+                  type="button"
+                  disabled={isRequestingPersist}
+                  onClick={async () => {
+                    setIsRequestingPersist(true);
+                    const next = await requestPersistentStorage();
+                    setStorageStatus(next);
+                    setIsRequestingPersist(false);
+                  }}
+                  className="min-h-[44px] py-2 px-3 bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-semibold rounded-xl transition cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                  {isRequestingPersist ? '請求中...' : '啟用持久保護'}
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* Section: Export Decrypted CSV Backup */}
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
             <div className="flex items-center justify-between">
@@ -1079,20 +1158,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {/* Section: Share App */}
+          {/* Section: Install & Share App */}
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
             <div className="flex items-center gap-2 text-slate-900 font-bold text-xs">
               <Share2 className="w-4 h-4 text-sky-600" />
-              <span>分享 SafeVault 離線密碼庫</span>
+              <span>安裝與分享 SafeVault 離線私鑰庫</span>
             </div>
             <p className="text-xs text-slate-500 leading-relaxed">
-              將 SafeVault 分享給好友，或在另一台手機、平板與電腦開啟並安裝為離線 App：
+              支援安裝為獨立 PWA App，或透過 <strong>PWABuilder</strong>（pwabuilder.com）輸入部署網址打包產生 Android APK 安裝包。
             </p>
+            <PWAInstallButton />
             <div className="flex flex-col sm:flex-row gap-2">
               <button
                 type="button"
                 onClick={handleShareApp}
-                className="flex-1 py-2 px-3 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl transition flex items-center justify-center gap-1.5 shadow-xs"
+                className="flex-1 min-h-[44px] py-2 px-3 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5" />
                 <span>立即分享 / 複製 App 安裝連結</span>
@@ -1497,6 +1577,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <UserManualModal
         isOpen={showInternalManual}
         onClose={() => setShowInternalManual(false)}
+      />
+
+      {/* AES-256 Encrypted Backup Export/Import Modal */}
+      <EncryptedBackupModal
+        isOpen={showEncryptedBackupModal}
+        onClose={() => setShowEncryptedBackupModal(false)}
+        mode="settings"
+        settings={settings}
+        currentPayload={vaultPayload}
+        onImportPayload={onImportPayload}
       />
     </div>
   );

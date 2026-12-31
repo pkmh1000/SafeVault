@@ -222,6 +222,34 @@ npm start
    * 約 30 秒即可在 `https://<您的帳號>.github.io/<專案名稱>/` 瀏覽並安裝使用！
    * （提醒：請在 **Settings ➔ Pages** 確保勾選 **Enforce HTTPS** 以啟用 PWA 安裝與 WebAuthn 生物辨識）。
 
+### 🤖 使用 GitHub Actions 自動編譯獨立 Android APK（脫離 Chrome 沙盒）
+若您不想受限於 Chrome Cookie / 網站儲存空間，也不想在本機安裝動輒數 GB 的 Android Studio，可直接透過內建的 `.github/workflows/build-android-apk.yml` 在雲端自動編譯出 **Capacitor 獨立 Android APK**：
+
+1. **推送專案到 GitHub**：確認倉庫包含 `capacitor.config.ts` 與 `.github/workflows/build-android-apk.yml`。
+2. **觸發雲端編譯**：
+   * 前往 GitHub 儲存庫的 **Actions** 分頁。
+   * 點選左側 **「Build SafeVault Android APK (Capacitor)」**。
+   * 點擊右側 **「Run workflow」**，選擇 `debug`（可直接安裝於手機），按綠色按鈕執行。
+3. **下載 APK**：
+   * 等候約 3～5 分鐘編譯完成後，點入該次執行紀錄。
+   * 滑到最下方 **Artifacts** 區塊，下載 **`SafeVault-Android-APK`**，解壓縮即可取得 `.apk` 傳到手機安裝。
+4. **安全強化與權限說明**：
+   * Workflow 編譯時會自動設定 `android:allowBackup="false"`（禁止系統自動把私有儲存空間備份到雲端）並加入 `CAMERA` 相機權限（支援 QR 同步）。
+   * 若日後需要正式簽章的 `release` APK，請於 GitHub **Settings ➔ Secrets and variables ➔ Actions** 新增 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD` 四個 Secrets 後，將 `build_type` 切換為 `release` 執行即可。
+
+### 💾 AES-256 加密備份檔匯出／匯入（檔案位置說明）
+除了原有的 CSV 試算表匯出外，本專案現在提供 **純密文加密備份檔（`.safevault.json`）**，不含任何明文密碼或生物辨識金鑰，並會於啟動時請求瀏覽器「持久化儲存（Persistent Storage）」保護：
+
+* **匯出／匯入位置**：
+  * **Android / Chrome / APK**：檔案管理 App ➔ **`下載項目 (Downloads)`** 資料夾
+  * **iPhone / iPad (Safari)**：「檔案」App ➔ **`下載項目 (Downloads)`** 資料夾
+  * **電腦 (Windows / macOS)**：系統預設的 **`下載 (Downloads)`** 資料夾
+  * 手機上亦可點擊 **「分享／手動選擇儲存位置」**，直接存入 Google Drive、Dropbox 或指定資料夾。
+* **檔名格式**：`SafeVault-Backup-YYYY-MM-DD-HHmm.safevault.json`
+* **還原方式**：
+  * 已登入時：至「設定」➔「AES-256 加密備份檔」選取檔案並輸入當時主密碼，可選 **安全合併（推薦）** 或 **完全覆蓋還原**。
+  * 新手機／剛重裝 APK 時：直接在登入或初始化畫面點選 **「從加密備份檔 (.safevault.json) 還原」** 即可一鍵復原並解鎖。
+
 ---
 
 ## ❓ 常見問題與安全須知 (FAQ)

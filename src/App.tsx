@@ -46,7 +46,9 @@ import {
   getAppSettings,
   saveAppSettings,
   wipeLocalVault,
+  requestPersistentStorage,
 } from './services/storageService';
+import { SafeVaultEncryptedBackup } from './utils/encryptedBackup';
 import { setupEmailRecovery } from './services/biometricService';
 import { deriveKeyFromPassword, generateSalt } from './services/cryptoService';
 import { LockScreen } from './components/LockScreen';
@@ -80,8 +82,16 @@ export default function App() {
   // Settings
   const [settings, setSettings] = useState<AppSettings>(() => getAppSettings());
 
-  // Navigation State
-  const [currentTab, setCurrentTab] = useState<'vault' | 'templates' | 'snippets' | 'generator'>('vault');
+  // Navigation State (支援 PWA / Android APK 捷徑參數 ?tab=vault | generator)
+  const [currentTab, setCurrentTab] = useState<'vault' | 'templates' | 'snippets' | 'generator'>(() => {
+    if (typeof window !== 'undefined') {
+      const param = new URLSearchParams(window.location.search).get('tab');
+      if (param === 'vault' || param === 'templates' || param === 'snippets' || param === 'generator') {
+        return param;
+      }
+    }
+    return 'vault';
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('全部');
 
@@ -171,6 +181,11 @@ export default function App() {
   useEffect(() => {
     applyThemeColorToDOM(currentThemeId);
   }, [currentThemeId]);
+
+  // 啟動時自動向瀏覽器／Android 請求「持久化儲存」保護，降低空間不足被系統自動回收清除的風險
+  useEffect(() => {
+    requestPersistentStorage().catch(() => {});
+  }, []);
 
   const handleSelectTheme = (newTheme: ThemeId) => {
     const updated = { ...settings, theme: newTheme };
@@ -344,6 +359,58 @@ export default function App() {
     if (!sessionKey) return;
     setVaultPayload(newPayload);
     await saveVaultPayload(newPayload, sessionKey);
+  };
+
+  // 從加密備份檔匯入／合併（使用當前 Session Key 重新加密儲存，維持當前主密碼不變）
+  const handleImportPayloadFromBackup = async (
+    payload: VaultPayload,
+    _strategy: 'replace' | 'merge',
+    summary: string
+  ) => {
+    if (!sessionKey) return;
+    setVaultPayload(payload);
+    await saveVaultPayload(payload, sessionKey);
+    showToast(summary);
+  };
+
+  // 在鎖定／全新安裝畫面直接從加密備份檔還原並解鎖
+  const handleRestoreFromBackup = async (
+    backup: SafeVaultEncryptedBackup,
+    decryptedPayload: VaultPayload,
+    backupPassword: string
+  ): Promise<boolean> => {
+    try {
+      const { key: newKey } = await reEncryptVaultWithNewPassword(
+        decryptedPayload,
+        backupPassword
+      );
+      if (backup.preferences) {
+        const mergedSettings: AppSettings = {
+          ...settings,
+          ...(backup.preferences.theme ? { theme: backup.preferences.theme } : {}),
+          ...(typeof backup.preferences.autoLockMinutes === 'number'
+            ? { autoLockMinutes: backup.preferences.autoLockMinutes }
+            : {}),
+          ...(typeof backup.preferences.clearClipboardSeconds === 'number'
+            ? { clearClipboardSeconds: backup.preferences.clearClipboardSeconds }
+            : {}),
+          ...(typeof backup.preferences.maskPasswordsByDefault === 'boolean'
+            ? { maskPasswordsByDefault: backup.preferences.maskPasswordsByDefault }
+            : {}),
+        };
+        setSettings(mergedSettings);
+        saveAppSettings(mergedSettings);
+      }
+      setIsInitialized(true);
+      setSessionKey(newKey);
+      setVaultPayload(decryptedPayload);
+      setIsLocked(false);
+      showToast(`已從加密備份檔還原 ${decryptedPayload.items.length} 筆帳密並解鎖！`);
+      return true;
+    } catch (err) {
+      console.error('Restore from encrypted backup failed:', err);
+      return false;
+    }
   };
 
   // Item CRUD
@@ -650,6 +717,7 @@ export default function App() {
         onInitialize={handleInitialize}
         onResetVault={handleResetVault}
         onResetPasswordWithRecovery={handleResetPasswordWithRecovery}
+        onRestoreFromBackup={handleRestoreFromBackup}
         theme={currentThemeId}
       />
     );
@@ -1148,6 +1216,7 @@ export default function App() {
         }}
         onLockNow={handleManualLock}
         onOpenManual={() => setIsManualOpen(true)}
+        onImportPayload={handleImportPayloadFromBackup}
       />
 
       {/* In-App User Manual Guide Modal */}

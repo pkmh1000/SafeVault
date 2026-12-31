@@ -16,10 +16,13 @@ import {
   LifeBuoy,
   Sparkles,
   ShieldAlert,
+  Upload,
 } from 'lucide-react';
 import { evaluatePasswordStrength } from '../services/cryptoService';
 import { VaultPayload } from '../types/vault';
 import { unlockVault } from '../services/storageService';
+import { EncryptedBackupModal } from './EncryptedBackupModal';
+import { SafeVaultEncryptedBackup } from '../utils/encryptedBackup';
 import {
   CURRENT_APP_VERSION,
   IS_CURRENT_BETA,
@@ -48,6 +51,11 @@ interface LockScreenProps {
     recoveryEmail?: string,
     usedRescueCode?: string
   ) => Promise<boolean>;
+  onRestoreFromBackup?: (
+    backup: SafeVaultEncryptedBackup,
+    decryptedPayload: VaultPayload,
+    backupPassword: string
+  ) => Promise<boolean>;
   theme?: ThemeId;
 }
 
@@ -57,9 +65,11 @@ export const LockScreen: React.FC<LockScreenProps> = ({
   onInitialize,
   onResetVault,
   onResetPasswordWithRecovery,
+  onRestoreFromBackup,
   theme = 'classic',
 }) => {
   const themeConfig = getThemeConfig(theme);
+  const [showRestoreBackupModal, setShowRestoreBackupModal] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -387,8 +397,8 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                 )}
               </button>
 
-              {/* Forgot password moved safely below submit button to prevent mis-touching */}
-              <div className="text-center pt-1">
+              {/* Forgot password & restore from encrypted backup */}
+              <div className="flex flex-col items-center gap-1 pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -399,6 +409,16 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                 >
                   忘記密碼？使用綁定 Email 離線救援
                 </button>
+                {onRestoreFromBackup && (
+                  <button
+                    type="button"
+                    onClick={() => setShowRestoreBackupModal(true)}
+                    className="text-[11px] text-indigo-600 hover:text-indigo-800 font-medium py-1 px-3 rounded-lg transition inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>從加密備份檔 (.safevault.json) 還原</span>
+                  </button>
+                )}
               </div>
             </form>
           </div>
@@ -541,6 +561,19 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                 <span>建立並初始化保險庫</span>
               )}
             </button>
+
+            {onRestoreFromBackup && (
+              <div className="pt-1 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowRestoreBackupModal(true)}
+                  className="w-full min-h-[44px] py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>已有加密備份檔？點此直接匯入還原</span>
+                </button>
+              </div>
+            )}
           </form>
         )}
 
@@ -811,6 +844,16 @@ export const LockScreen: React.FC<LockScreenProps> = ({
           </div>
         )}
       </div>
+
+      {/* Direct Restore from Encrypted Backup Modal */}
+      {onRestoreFromBackup && (
+        <EncryptedBackupModal
+          isOpen={showRestoreBackupModal}
+          onClose={() => setShowRestoreBackupModal(false)}
+          mode="restore"
+          onRestoreVaultFromBackup={onRestoreFromBackup}
+        />
+      )}
     </div>
   );
 };

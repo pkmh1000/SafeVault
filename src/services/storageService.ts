@@ -411,3 +411,64 @@ export function wipeLocalVault(): void {
   localStorage.removeItem(STORAGE_KEYS.VAULT_CONTAINER);
   localStorage.removeItem(STORAGE_KEYS.IS_INITIALIZED);
 }
+
+export interface StoragePersistenceStatus {
+  supported: boolean;
+  persisted: boolean;
+  usageBytes?: number;
+  quotaBytes?: number;
+}
+
+/**
+ * 向瀏覽器／Android 請求「持久化儲存」保護，降低空間不足時被自動回收清除的機率
+ */
+export async function requestPersistentStorage(): Promise<StoragePersistenceStatus> {
+  if (typeof navigator === 'undefined' || !navigator.storage) {
+    return { supported: false, persisted: false };
+  }
+  try {
+    let persisted = false;
+    if (typeof navigator.storage.persisted === 'function') {
+      persisted = await navigator.storage.persisted();
+    }
+    if (!persisted && typeof navigator.storage.persist === 'function') {
+      persisted = await navigator.storage.persist();
+    }
+    let usageBytes: number | undefined;
+    let quotaBytes: number | undefined;
+    if (typeof navigator.storage.estimate === 'function') {
+      const est = await navigator.storage.estimate();
+      usageBytes = est.usage;
+      quotaBytes = est.quota;
+    }
+    return { supported: true, persisted, usageBytes, quotaBytes };
+  } catch {
+    return { supported: false, persisted: false };
+  }
+}
+
+/**
+ * 查詢目前持久化儲存與預估使用空間狀態
+ */
+export async function getStorageStatus(): Promise<StoragePersistenceStatus> {
+  if (typeof navigator === 'undefined' || !navigator.storage) {
+    return { supported: false, persisted: false };
+  }
+  try {
+    const persisted =
+      typeof navigator.storage.persisted === 'function'
+        ? await navigator.storage.persisted()
+        : false;
+    let usageBytes: number | undefined;
+    let quotaBytes: number | undefined;
+    if (typeof navigator.storage.estimate === 'function') {
+      const est = await navigator.storage.estimate();
+      usageBytes = est.usage;
+      quotaBytes = est.quota;
+    }
+    return { supported: true, persisted, usageBytes, quotaBytes };
+  } catch {
+    return { supported: false, persisted: false };
+  }
+}
+

@@ -22,7 +22,7 @@ export const USER_MANUAL_CATEGORIES = [
   { id: 'templates', label: '範本管理' },
   { id: 'snippets', label: '常用資料庫' },
   { id: 'sync', label: '光學近場同步' },
-  { id: 'backup', label: 'CSV 備份與匯出' },
+  { id: 'backup', label: '加密備份與 CSV' },
   { id: 'security', label: '安全與鎖定' },
   { id: 'faq', label: '常見問答 FAQ' },
 ];
@@ -278,9 +278,72 @@ export const USER_MANUAL_DATA: ManualSection[] = [
     tags: ['同步', 'QR Code', '相機', '換手機', '光學傳輸', '無網', 'PIN 碼'],
   },
   {
+    id: 'github-actions-apk',
+    category: 'quickstart',
+    categoryLabel: '安裝與入門',
+    title: '使用 GitHub Actions 自動編譯獨立 Android APK（脫離 Chrome 沙盒）',
+    icon: 'Smartphone',
+    summary: '透過 Capacitor + GitHub Actions 在雲端自動打包獨立 APK，免安裝 Android Studio，資料不再綁定 Chrome。',
+    badge: '獨立 APK',
+    highlights: [
+      '資料存放於 App 專屬私有 WebView 空間，清除 Chrome Cookie 或網站資料不會受影響。',
+      '已自動設定 android:allowBackup="false"（防止雲端自動備份洩漏）與 CAMERA 相機權限（支援 QR 同步）。',
+      '本機免裝 Android Studio，透過 GitHub 網頁點一下就能雲端產出 .apk 下載。',
+    ],
+    details: [
+      {
+        subtitle: 'GitHub Actions 編譯與下載 APK 步驟',
+        steps: [
+          '將本專案推送（Push）至您的 GitHub 儲存庫。',
+          '打開 GitHub 儲存庫上方的「Actions」分頁。',
+          '點選左側工作流程「Build SafeVault Android APK (Capacitor)」。',
+          '點擊右側「Run workflow」，選擇 debug（可直接安裝）後按下綠色按鈕開始編譯。',
+          '等待約 3～5 分鐘完成後，點進該次執行紀錄，在最下方「Artifacts」下載 SafeVault-Android-APK 壓縮檔，解壓即得 .apk。',
+        ],
+        note: '若要產生正式簽章的 release APK（方便日後覆蓋升級保留資料），請於儲存庫 Settings → Secrets and variables → Actions 設定 ANDROID_KEYSTORE_BASE64、ANDROID_KEYSTORE_PASSWORD、KEY_ALIAS 與 KEY_PASSWORD。',
+      },
+    ],
+    tags: ['APK', 'Android', 'Capacitor', 'GitHub Actions', '沙盒', '獨立安裝'],
+  },
+  {
+    id: 'encrypted-backup-export-import',
+    category: 'backup',
+    categoryLabel: '加密備份與 CSV',
+    title: 'AES-256 加密備份檔匯出／匯入（含檔案位置說明）',
+    icon: 'Shield',
+    summary: '直接打包整座 AES-256-GCM 密文容器（.safevault.json），無明文外洩風險，支援安全合併與全新裝置一鍵還原。',
+    badge: '強烈推薦',
+    highlights: [
+      '預設匯出／匯入位置：手機與電腦皆為「下載項目 (Downloads)」資料夾。',
+      '檔名格式：SafeVault-Backup-YYYY-MM-DD-HHmm.safevault.json。',
+      '手機支援「分享／手動選擇儲存位置」，可直接存至 Google Drive、檔案 App 或 USB 隨身碟。',
+      '完全不包含明文密碼與生物辨識金鑰，需要當初建立備份檔的主密碼才能解密匯入。',
+      '支援在「登入／首次初始化畫面」直接還原，換新手機或重裝 APK 不必先建假保險庫。',
+    ],
+    details: [
+      {
+        subtitle: '各裝置匯出與匯入檔案位置',
+        steps: [
+          'Android / Chrome / APK：打開「檔案管理」App →「下載項目 (Downloads)」資料夾。',
+          'iPhone / iPad (Safari)：打開內建「檔案」App →「下載項目 (Downloads)」資料夾。',
+          '電腦 (Windows / macOS)：系統預設的「下載 (Downloads)」資料夾。',
+        ],
+      },
+      {
+        subtitle: '匯入與還原方式',
+        steps: [
+          '已解鎖狀態：進入「設定」→「AES-256 加密備份檔（匯出／匯入）」→ 切換至「匯入加密備份」，選擇 .safevault.json 並輸入主密碼驗證後，可選「安全合併（推薦）」或「完全覆蓋還原」。',
+          '未解鎖／全新安裝狀態：在登入或初始化畫面點擊「從加密備份檔 (.safevault.json) 還原」，選檔並輸入主密碼即可直接恢復並解鎖。',
+        ],
+        note: '系統亦會在啟動時自動請求「持久化儲存（Persistent Storage）」保護，降低手機空間不足時被瀏覽器回收清除的機率。',
+      },
+    ],
+    tags: ['加密備份', '匯出', '匯入', 'Downloads', '下載位置', 'safevault.json', '還原', '合併', '持久化'],
+  },
+  {
     id: 'csv-backup-export',
     category: 'backup',
-    categoryLabel: 'CSV 備份與匯出',
+    categoryLabel: '加密備份與 CSV',
     title: '匯出帳密備份 (CSV 格式、脫敏模式與 UTF-8 BOM 防亂碼)',
     icon: 'FileSpreadsheet',
     summary: '解密資料匯出為標準 CSV，內嵌 UTF-8 BOM 杜絕亂碼，支援脫敏防窺模式與深層防公式注入。',

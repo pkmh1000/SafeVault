@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "studio.ai.safevault_2.twa",
+        "sha256_cert_fingerprints": ["06:F4:A5:C4:87:45:A4:9F:7E:50:40:AB:8E:CD:DF:15:B0:69:84:F0:06:D7:54:F9:31:6A:95:2A:26:5F:9A:2B"]
+      }
+    }]

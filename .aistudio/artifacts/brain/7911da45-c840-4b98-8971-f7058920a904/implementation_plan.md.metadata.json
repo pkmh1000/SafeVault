@@ -1,6 +1,0 @@
-{
-  "summary": "SafeVault 離線安全密碼保險庫 (v0.9.24-beta) 救援機制、主密碼變更同步、防窺隱私與各類情景深度審查修復報告。包含 Email 救援憑證同步、零網域洩漏授權彈窗、雙重 PBKDF2 迭代容錯與完整無損還原機制。",
-  "updatedAt": "2026-11-06T09:44:18.730416972Z",
-  "requestFeedback": true,
-  "userFacing": true
-}

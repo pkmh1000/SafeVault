@@ -18,8 +18,31 @@ app.use((_req, res, next) => {
   next();
 });
 
-// Serve static files from the build directory
-app.use(express.static(distPath));
+// Serve Digital Asset Links for Android TWA / PWABuilder APK verification
+app.use(
+  '/.well-known',
+  express.static(path.join(distPath, '.well-known'), {
+    dotfiles: 'allow',
+    setHeaders: (res) => {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+    },
+  })
+);
+
+// Serve static files from the build directory with proper PWA headers
+app.use(
+  express.static(distPath, {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('.webmanifest')) {
+        res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+      } else if (filePath.endsWith('sw.js') || filePath.endsWith('registerSW.js')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    },
+  })
+);
 
 // Health check endpoint for Cloud Run
 app.get('/healthz', (_req, res) => {
