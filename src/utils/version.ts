@@ -7,7 +7,7 @@ export interface VersionRelease {
   securityNote?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v0.9.24-beta';
+export const CURRENT_APP_VERSION = 'v0.9.25-beta';
 export const IS_CURRENT_BETA = true;
 export const TARGET_STABLE_VERSION = 'v1.0.0 (預定正式發布版)';
 
@@ -102,6 +102,19 @@ export async function fetchRemoteVersionInfo(): Promise<{
 }
 
 export const APP_CHANGELOG: VersionRelease[] = [
+  {
+    version: 'v0.9.25-beta',
+    isBeta: true,
+    releaseDate: '2026-12-31',
+    title: '獨立 APK 原生 Android Keystore 指紋解鎖 · AES-256 加密備份檔 · 清除 APK 舊版快取',
+    highlights: [
+      '獨立 Android APK 整合原生 Android Keystore 硬體級指紋辨識（BiometricPrompt + CryptoObject），徹底解決 WebView 不支援 WebAuthn 的問題，且主密碼不再存於 localStorage。',
+      '設定頁生物辨識區塊新增「Android 硬體 Keystore」標示，若未註冊指紋、未設螢幕鎖定或僅有弱等級臉部辨識，將明確顯示原因。',
+      '自動清除 Capacitor 獨立 APK 內的舊版 Service Worker 快取（不影響保險庫資料），確保覆蓋安裝新版 APK 時立即載入最新程式。',
+      '新增 AES-256 加密備份檔（.safevault.json）匯出／匯入與明確儲存位置指引，並強化持久化儲存（Persistent Storage）保護。',
+    ],
+    securityNote: '每次進版保證本地資料完全安全隔離，安裝或升級前仍建議匯出一份 .safevault.json 加密備份。',
+  },
   {
     version: 'v0.9.24-beta',
     isBeta: true,
