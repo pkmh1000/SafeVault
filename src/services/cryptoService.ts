@@ -1,7 +1,7 @@
 /**
  * SafeVault 加密核心服務
  * 使用瀏覽器原生 Web Crypto API (SubtleCrypto)，硬體加速，零網路連線
- * 採用 PBKDF2 (100,000 次雜湊) + AES-GCM (256-bit 金鑰, 96-bit 隨機 IV)
+ * 採用 PBKDF2 (300,000 次雜湊) + AES-GCM (256-bit 金鑰, 96-bit 隨機 IV)
  */
 
 // 將 ArrayBuffer 或 Uint8Array 轉為 Hex 字串
@@ -193,28 +193,34 @@ export function generateStrongPassword(options: GeneratePasswordOptions): string
   const remainingLength = length - requiredChars.length;
   const result: string[] = [...requiredChars];
 
-  const randomValues = new Uint32Array(remainingLength);
-  crypto.getRandomValues(randomValues);
-
   for (let i = 0; i < remainingLength; i++) {
-    result.push(charset[randomValues[i] % charset.length]);
+    result.push(charset[getSecureRandomInt(charset.length)]);
   }
 
-  // 費雪-葉茲洗牌 (Fisher-Yates Shuffle)
+  // 費雪-葉茲洗牌 (Fisher-Yates Shuffle，使用無偏差拒絕取樣)
   for (let i = result.length - 1; i > 0; i--) {
-    const jRand = new Uint32Array(1);
-    crypto.getRandomValues(jRand);
-    const j = jRand[0] % (i + 1);
+    const j = getSecureRandomInt(i + 1);
     [result[i], result[j]] = [result[j], result[i]];
   }
 
   return result.join('');
 }
 
+// 拒絕取樣消除模數偏差 (Rejection sampling for uniform [0, max))
+export function getSecureRandomInt(max: number): number {
+  if (max <= 1) return 0;
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  let value: number;
+  do {
+    crypto.getRandomValues(buf);
+    value = buf[0];
+  } while (value >= limit);
+  return value % max;
+}
+
 function getRandomChar(str: string): string {
-  const rand = new Uint32Array(1);
-  crypto.getRandomValues(rand);
-  return str[rand[0] % str.length];
+  return str[getSecureRandomInt(str.length)];
 }
 
 // 密碼強度評估
@@ -261,10 +267,7 @@ export function evaluatePasswordStrength(password: string): PasswordStrength {
   };
 }
 
-// 產生 6 位數短暫近場授權碼 (用於 QR Code 離線配對認證)
+// 產生 6 位數短暫近場授權碼 (用於 QR Code 離線配對認證，無模數偏差)
 export function generateHandshakePin(): string {
-  const array = new Uint32Array(1);
-  crypto.getRandomValues(array);
-  const pin = (array[0] % 900000 + 100000).toString();
-  return pin;
+  return (getSecureRandomInt(900000) + 100000).toString();
 }

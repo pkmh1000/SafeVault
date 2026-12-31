@@ -234,6 +234,8 @@ export default function App() {
     setIsEditorOpen(false);
     setIsSyncModalOpen(false);
     setIsSettingsOpen(false);
+    setIsThemeModalOpen(false);
+    setIsTrashOpen(false);
     setIsGeneratorOpen(false);
     setIsManualOpen(false);
   }, [currentTab, selectedCategory, searchQuery]);
@@ -259,6 +261,8 @@ export default function App() {
     setIsEditorOpen(false);
     setIsSyncModalOpen(false);
     setIsSettingsOpen(false);
+    setIsThemeModalOpen(false);
+    setIsTrashOpen(false);
     setIsGeneratorOpen(false);
     setIsManualOpen(false);
     setCurrentTab('vault');

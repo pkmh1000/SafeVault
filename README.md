@@ -235,7 +235,7 @@ npm start
    * 滑到最下方 **Artifacts** 區塊，下載 **`SafeVault-Android-APK`**，解壓縮即可取得 `.apk` 傳到手機安裝。
 4. **安全強化與權限說明**：
    * Workflow 編譯時會自動設定 `android:allowBackup="false"`（禁止系統自動把私有儲存空間備份到雲端）並加入 `CAMERA` 相機權限（支援 QR 同步）。
-   * 若日後需要正式簽章的 `release` APK，請於 GitHub **Settings ➔ Secrets and variables ➔ Actions** 新增 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD` 四個 Secrets 後，將 `build_type` 切換為 `release` 執行即可。
+   * 若日後需要正式簽章的 `release` APK，請於 GitHub **Settings ➔ Secrets and variables ➔ Actions** 新增 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 四個 Secrets 後，將 `build_type` 切換為 `release` 執行即可。
 
 ### 💾 AES-256 加密備份檔匯出／匯入（檔案位置說明）
 除了原有的 CSV 試算表匯出外，本專案現在提供 **純密文加密備份檔（`.safevault.json`）**，不含任何明文密碼或生物辨識金鑰，並會於啟動時請求瀏覽器「持久化儲存（Persistent Storage）」保護：

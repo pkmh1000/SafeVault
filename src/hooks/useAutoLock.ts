@@ -8,9 +8,11 @@ interface UseAutoLockOptions {
 
 export function useAutoLock({ timeoutMinutes, onLock, isEnabled }: UseAutoLockOptions) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hiddenAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!isEnabled) {
+      hiddenAtRef.current = null;
       if (timerRef.current) clearTimeout(timerRef.current);
       return;
     }
@@ -26,14 +28,24 @@ export function useAutoLock({ timeoutMinutes, onLock, isEnabled }: UseAutoLockOp
       }
     };
 
-    // 視窗離開或手機縮小到背景時的隱私保護
+    // 視窗離開或手機縮小到背景時的隱私保護（避免 Android/iOS 凍結 setTimeout 導致逾時未上鎖）
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        // 若設定為 0 分鐘或切換視窗立即上鎖
+        hiddenAtRef.current = Date.now();
         if (timeoutMinutes === 0) {
           onLock();
         }
       } else {
+        const hiddenAt = hiddenAtRef.current;
+        hiddenAtRef.current = null;
+        if (
+          timeoutMinutes > 0 &&
+          hiddenAt !== null &&
+          Date.now() - hiddenAt >= timeoutMinutes * 60 * 1000
+        ) {
+          onLock();
+          return;
+        }
         resetTimer();
       }
     };

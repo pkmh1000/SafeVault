@@ -17,6 +17,8 @@ import {
   encryptAESGCM,
   decryptAESGCM,
   sha256,
+  DEFAULT_PBKDF2_ITERATIONS,
+  LEGACY_PBKDF2_ITERATIONS,
 } from './cryptoService';
 
 const NATIVE_BIO_SERVER = 'com.safevault.offline.master';
@@ -330,7 +332,8 @@ export async function setupEmailRecovery(
   const salt = generateSalt();
   // 救援金鑰結合 email 衍生解密密鑰
   const recoveryPass = `${normalizedEmail}:${rescueCode.trim().toUpperCase()}`;
-  const recoveryKey = await deriveKeyFromPassword(recoveryPass, salt, 100000);
+  const iterations = DEFAULT_PBKDF2_ITERATIONS; // 300,000
+  const recoveryKey = await deriveKeyFromPassword(recoveryPass, salt, iterations);
 
   const { ciphertext, iv } = await encryptAESGCM(masterPassword, recoveryKey);
   const emailHash = await sha256(normalizedEmail);
@@ -340,6 +343,7 @@ export async function setupEmailRecovery(
     salt: bufferToHex(salt),
     iv,
     ciphertext,
+    iterations,
     createdAt: Date.now(),
   };
 
@@ -351,7 +355,7 @@ export function isEmailRecoveryConfigured(): boolean {
   return !!localStorage.getItem(STORAGE_KEYS.EMAIL_RECOVERY_CONTAINER);
 }
 
-// 使用綁定的 Email 與救援金鑰解鎖並取出主密碼
+// 使用綁定的 Email 與救援金鑰解鎖並取出主密碼（相容舊版 100,000 次與新版 300,000 次 PBKDF2）
 export async function recoverMasterPasswordWithEmail(
   email: string,
   rescueCode: string
@@ -370,10 +374,25 @@ export async function recoverMasterPasswordWithEmail(
 
     const salt = hexToBuffer(container.salt);
     const recoveryPass = `${normalizedEmail}:${rescueCode.trim().toUpperCase()}`;
-    const recoveryKey = await deriveKeyFromPassword(recoveryPass, salt, 100000);
+    const candidateIterations = Array.from(
+      new Set([
+        typeof container.iterations === 'number' ? container.iterations : LEGACY_PBKDF2_ITERATIONS,
+        DEFAULT_PBKDF2_ITERATIONS,
+        LEGACY_PBKDF2_ITERATIONS,
+      ])
+    );
 
-    const masterPassword = await decryptAESGCM(container.ciphertext, container.iv, recoveryKey);
-    return masterPassword;
+    for (const iter of candidateIterations) {
+      try {
+        const recoveryKey = await deriveKeyFromPassword(recoveryPass, salt, iter);
+        const masterPassword = await decryptAESGCM(container.ciphertext, container.iv, recoveryKey);
+        return masterPassword;
+      } catch {
+        // try next iteration candidate
+      }
+    }
+
+    return null;
   } catch (err) {
     console.error('Email recovery decryption failed', err);
     return null;

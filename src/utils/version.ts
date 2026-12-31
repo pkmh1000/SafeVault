@@ -7,7 +7,7 @@ export interface VersionRelease {
   securityNote?: string;
 }
 
-export const CURRENT_APP_VERSION = 'v0.9.25-beta';
+export const CURRENT_APP_VERSION = 'v0.9.27-beta';
 export const IS_CURRENT_BETA = true;
 export const TARGET_STABLE_VERSION = 'v1.0.0 (預定正式發布版)';
 
@@ -102,6 +102,33 @@ export async function fetchRemoteVersionInfo(): Promise<{
 }
 
 export const APP_CHANGELOG: VersionRelease[] = [
+  {
+    version: 'v0.9.27-beta',
+    isBeta: true,
+    releaseDate: '2026-12-31',
+    title: '全專案程式與安全深度審查加固（CSP 防護、救援 30 萬次迭代、背景鎖定修正與匯入驗證）',
+    highlights: [
+      'Email 離線救援容器 PBKDF2 迭代升級為 300,000 次（向下相容舊版 100,000 次），與主保險庫加密強度一致。',
+      '修復手機切換背景導致 setTimeout 被系統凍結、返回時逾時未自動上鎖的問題，並於鎖定時完整關閉所有彈窗。',
+      '強化 QR 跨裝置同步封包驗證（限制 PBKDF2 迭代範圍與非空雜湊檢查），並全面改用 crypto.getRandomValues 產生隨機識別碼與無模數偏差強密碼。',
+      '強化加密備份檔（.safevault.json）匯入偏好白名單與欄位型別過濾，避免異常數值影響應用程式設定。',
+      '伺服器回應新增 Content-Security-Policy (CSP) 標頭，重設本機保險庫時同步清除原生 Keystore 指紋與救援容器殘留。',
+      '修正 README 與使用手冊中 GitHub Secrets 名稱（ANDROID_KEY_ALIAS、ANDROID_KEY_PASSWORD）與實際編譯流程一致。',
+    ],
+    securityNote: '本次所有強化皆 100% 向下相容現有保險庫與舊版救援憑證，無須重新建立資料。',
+  },
+  {
+    version: 'v0.9.26-beta',
+    isBeta: true,
+    releaseDate: '2026-12-31',
+    title: '修復 Android 獨立 APK 無法輸入中文問題',
+    highlights: [
+      '關閉 Capacitor Android 預設的 captureInput 簡易輸入攔截模式，恢復系統原生 WebView IME 組字功能。',
+      '全面修復注音、倉頡、速成、拼音、手寫與聯想詞輸入法在獨立 APK 中無法輸入中文的問題。',
+      '保留原生 Android Keystore 指紋辨識與 AES-256 加密備份功能，版本號同步升級至 v0.9.26-beta。',
+    ],
+    securityNote: '本次為輸入法相容性修復，不影響任何本機加密容器、指紋金鑰或保險庫資料。',
+  },
   {
     version: 'v0.9.25-beta',
     isBeta: true,

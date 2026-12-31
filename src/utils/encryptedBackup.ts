@@ -222,9 +222,33 @@ export function parseEncryptedBackupFile(rawText: string): {
     if (!isValidContainer(obj.container)) {
       return { backup: null, error: '加密容器欄位缺損或已遭到竄改' };
     }
-    const prefs = obj.preferences && typeof obj.preferences === 'object'
-      ? (obj.preferences as SafeVaultEncryptedBackup['preferences'])
-      : undefined;
+    const ALLOWED_THEMES: ThemeId[] = [
+      'sakura',
+      'milktea',
+      'matcha',
+      'sky',
+      'classic',
+      'obsidian',
+      'titanium',
+      'midnight',
+    ];
+    let prefs: SafeVaultEncryptedBackup['preferences'] | undefined;
+    if (obj.preferences && typeof obj.preferences === 'object') {
+      const rawPrefs = obj.preferences as Record<string, unknown>;
+      prefs = {};
+      if (typeof rawPrefs.theme === 'string' && ALLOWED_THEMES.includes(rawPrefs.theme as ThemeId)) {
+        prefs.theme = rawPrefs.theme as ThemeId;
+      }
+      if (typeof rawPrefs.autoLockMinutes === 'number' && Number.isFinite(rawPrefs.autoLockMinutes) && rawPrefs.autoLockMinutes >= 0 && rawPrefs.autoLockMinutes <= 120) {
+        prefs.autoLockMinutes = Math.round(rawPrefs.autoLockMinutes);
+      }
+      if (typeof rawPrefs.clearClipboardSeconds === 'number' && Number.isFinite(rawPrefs.clearClipboardSeconds) && rawPrefs.clearClipboardSeconds >= 0 && rawPrefs.clearClipboardSeconds <= 600) {
+        prefs.clearClipboardSeconds = Math.round(rawPrefs.clearClipboardSeconds);
+      }
+      if (typeof rawPrefs.maskPasswordsByDefault === 'boolean') {
+        prefs.maskPasswordsByDefault = rawPrefs.maskPasswordsByDefault;
+      }
+    }
 
     return {
       backup: {
@@ -287,13 +311,20 @@ export async function decryptEncryptedBackup(
       }
 
       const payload: VaultPayload = {
-        items: parsed.items.map(item => ({
-          ...item,
-          fields: Array.isArray(item.fields) ? item.fields : [],
-          notes: item.notes || '',
-          createdAt: item.createdAt || Date.now(),
-          updatedAt: item.updatedAt || Date.now(),
-        })),
+        items: parsed.items
+          .filter(item => item && typeof item === 'object' && typeof item.id === 'string' && item.id.trim().length > 0)
+          .map(item => ({
+            ...item,
+            id: item.id.trim(),
+            title: typeof item.title === 'string' ? item.title : '未命名單元',
+            category: typeof item.category === 'string' ? item.category : '未分類',
+            account: typeof item.account === 'string' ? item.account : '',
+            password: typeof item.password === 'string' ? item.password : '',
+            fields: Array.isArray(item.fields) ? item.fields : [],
+            notes: typeof item.notes === 'string' ? item.notes : '',
+            createdAt: typeof item.createdAt === 'number' && Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
+            updatedAt: typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt) ? item.updatedAt : Date.now(),
+          })),
         templates: Array.isArray(parsed.templates) && parsed.templates.length > 0
           ? parsed.templates
           : DEFAULT_TEMPLATES,

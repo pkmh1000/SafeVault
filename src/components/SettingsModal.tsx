@@ -569,6 +569,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleWipeVault = () => {
+    disableBiometrics();
     wipeLocalVault();
     window.location.reload();
   };

@@ -1,13 +1,14 @@
 {
-  "version": "v0.9.25-beta",
+  "version": "v0.9.27-beta",
   "isBeta": true,
   "releaseDate": "2026-12-31",
-  "title": "獨立 APK 原生 Android Keystore 指紋解鎖 · AES-256 加密備份檔 · 清除 APK 舊版快取",
+  "title": "全專案程式與安全深度審查加固（CSP 防護、救援 30 萬次迭代、背景鎖定修正與匯入驗證）",
   "highlights": [
-    "獨立 Android APK 整合原生 Android Keystore 硬體級指紋辨識（BiometricPrompt + CryptoObject），徹底解決 WebView 不支援 WebAuthn 的問題，且主密碼不再存於 localStorage。",
-    "設定頁生物辨識區塊新增「Android 硬體 Keystore」標示，若未註冊指紋、未設螢幕鎖定或僅有弱等級臉部辨識，將明確顯示原因。",
-    "自動清除 Capacitor 獨立 APK 內的舊版 Service Worker 快取（不影響保險庫資料），確保覆蓋安裝新版 APK 時立即載入最新程式。",
-    "新增 AES-256 加密備份檔（.safevault.json）匯出／匯入與明確儲存位置指引，並強化持久化儲存（Persistent Storage）保護。"
+    "Email 離線救援容器 PBKDF2 迭代升級為 300,000 次（向下相容舊版 100,000 次），與主保險庫加密強度一致。",
+    "修復手機切換背景導致 setTimeout 被系統凍結、返回時逾時未自動上鎖的問題，並於鎖定時完整關閉所有彈窗。",
+    "強化 QR 跨裝置同步封包驗證（限制 PBKDF2 迭代範圍與非空雜湊檢查），並全面改用 crypto.getRandomValues 產生隨機識別碼與無模數偏差強密碼。",
+    "強化加密備份檔（.safevault.json）匯入偏好白名單與欄位型別過濾，避免異常數值影響應用程式設定。",
+    "伺服器回應新增 Content-Security-Policy (CSP) 標頭，重設本機保險庫時同步清除原生 Keystore 指紋與救援容器殘留。"
   ],
-  "buildTime": 1767169000000
+  "buildTime": 1767170500000
 }

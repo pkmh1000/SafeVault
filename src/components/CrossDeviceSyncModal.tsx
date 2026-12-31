@@ -236,6 +236,15 @@ export const CrossDeviceSyncModal: React.FC<CrossDeviceSyncModalProps> = ({
 
   const PIN_PBKDF2_ROUNDS = 10000;
 
+  const generateShortId = (prefix: string): string => {
+    const bytes = new Uint8Array(6);
+    crypto.getRandomValues(bytes);
+    const hex = Array.from(bytes)
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+    return `${prefix}_${Date.now().toString(36)}_${hex}`;
+  };
+
   // 產生動態加密 QR Code (發送端，僅傳輸勾選之多選單元，待 user 確定後調用)
   const generateSyncQR = async () => {
     if (selectedItemIds.size === 0) {
@@ -294,7 +303,7 @@ export const CrossDeviceSyncModal: React.FC<CrossDeviceSyncModalProps> = ({
         v: 1,
         t: 'SV_SYNC',
         ts: Date.now(),
-        d: 'dev_' + Math.random().toString(36).substring(2, 6),
+        d: generateShortId('dev'),
         s: bufferToHex(salt),
         iv: iv,
         ct: ciphertext,
@@ -314,7 +323,7 @@ export const CrossDeviceSyncModal: React.FC<CrossDeviceSyncModalProps> = ({
         frames = [packetStr];
       } else {
         const totalChunks = Math.ceil(packetStr.length / CHUNK_SIZE);
-        const transferId = Math.random().toString(36).substring(2, 7);
+        const transferId = generateShortId('tx');
         for (let i = 0; i < totalChunks; i++) {
           const chunk = packetStr.substring(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
           frames.push(JSON.stringify({
@@ -657,7 +666,19 @@ export const CrossDeviceSyncModal: React.FC<CrossDeviceSyncModalProps> = ({
       const saltStr = scannedPacket.salt || scannedPacket.s || '';
       const iv = scannedPacket.iv;
       const ciphertext = scannedPacket.ciphertext || scannedPacket.ct || '';
-      const rounds = scannedPacket.rounds || scannedPacket.r || PIN_PBKDF2_ROUNDS;
+      const rawRounds = Number(scannedPacket.rounds ?? scannedPacket.r ?? PIN_PBKDF2_ROUNDS);
+      if (!Number.isInteger(rawRounds) || rawRounds < 1000 || rawRounds > 1000000) {
+        setScanError('❌ 傳輸封包的加密參數異常，已基於安全考量拒絕解密');
+        setIsDecrypting(false);
+        return;
+      }
+      const rounds = rawRounds;
+
+      if (typeof authHash !== 'string' || authHash.length < 8) {
+        setScanError('❌ 傳輸封包缺少有效的驗證雜湊，無法解密');
+        setIsDecrypting(false);
+        return;
+      }
 
       const pinHash = await sha256(inputPin.trim());
       const isMatch = authHash.length <= 16
@@ -692,7 +713,7 @@ export const CrossDeviceSyncModal: React.FC<CrossDeviceSyncModalProps> = ({
 
       // 保證所有解密出的單元具有完整屬性，相容縮寫短鍵名與完整鍵名
       const normalizedItems: VaultItem[] = rawItems.map((i: any) => ({
-        id: i.id || i.i || ('item_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6)),
+        id: i.id || i.i || generateShortId('item'),
         title: i.title || i.t || '未命名單元',
         account: i.account || i.a || '',
         password: i.password || i.p || '',
@@ -769,7 +790,7 @@ export const CrossDeviceSyncModal: React.FC<CrossDeviceSyncModalProps> = ({
           // 將傳輸端項目另存為新副本，避免覆蓋
           const duplicateItem: VaultItem = {
             ...c.incomingItem,
-            id: 'item_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+            id: generateShortId('item'),
             title: `${c.incomingItem.title} (同步副本)`,
             updatedAt: Date.now(),
           };

@@ -141,7 +141,7 @@ jobs:
             const gp = "android/app/build.gradle";
             if (fs.existsSync(gp) && fs.existsSync("public/version.json")) {
               const vInfo = JSON.parse(fs.readFileSync("public/version.json", "utf8"));
-              const verName = String(vInfo.version || "v0.9.25-beta").replace(/^v/, "");
+              const verName = String(vInfo.version || "v0.9.27-beta").replace(/^v/, "");
               const verCode = Math.max(1, parseInt(process.env.RUN_NUMBER || "1", 10) || 1);
               let gradle = fs.readFileSync(gp, "utf8");
               gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${verCode}`);

@@ -10,7 +10,8 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
-    captureInput: true,
+    // 必須保持 false：若設為 true 會以簡易 BaseInputConnection 接管輸入，導致 Android 注音／倉頡／拼音等中文輸入法無法組字
+    captureInput: false,
     webContentsDebuggingEnabled: false,
   },
 };

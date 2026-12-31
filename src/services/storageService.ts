@@ -406,10 +406,15 @@ export async function reEncryptVaultWithNewPassword(
   return { key, salt: newSalt };
 }
 
-// 重設整個本機保險庫 (危險操作，需使用者多次確認)
+// 重設整個本機保險庫 (危險操作，需使用者多次確認；同步清除救援與生物辨識殘留旗標)
 export function wipeLocalVault(): void {
   localStorage.removeItem(STORAGE_KEYS.VAULT_CONTAINER);
   localStorage.removeItem(STORAGE_KEYS.IS_INITIALIZED);
+  localStorage.removeItem('safevault_email_recovery_v1');
+  localStorage.removeItem('safevault_bio_native_enabled_v1');
+  localStorage.removeItem('safevault_bio_cred_id_v1');
+  localStorage.removeItem('safevault_bio_salt_v1');
+  localStorage.removeItem('safevault_bio_encrypted_master_v1');
 }
 
 export interface StoragePersistenceStatus {
