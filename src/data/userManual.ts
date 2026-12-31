@@ -76,6 +76,7 @@ export const USER_MANUAL_DATA: ManualSection[] = [
     highlights: [
       '主密碼為唯一推導加密金鑰的依據，伺服器不存任何密碼。',
       '啟用指紋/Face ID，每次進入 SafeVault 即可秒速解鎖。',
+      '獨立 Android APK 使用原生 Android Keystore 硬體級加密保護指紋解鎖（不經由瀏覽器 WebAuthn）。',
       '綁定 Email 生成 16 碼緊急金鑰，忘記密碼時可本機安全重設。',
     ],
     details: [

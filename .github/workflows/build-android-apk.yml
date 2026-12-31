@@ -115,6 +115,9 @@ jobs:
             if (!xml.includes("android.permission.CAMERA")) {
               xml = xml.replace("</manifest>", "    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <uses-feature android:name=\"android.hardware.camera\" android:required=\"false\" />\n</manifest>");
             }
+            if (!xml.includes("android.permission.USE_BIOMETRIC")) {
+              xml = xml.replace("</manifest>", "    <uses-permission android:name=\"android.permission.USE_BIOMETRIC\" />\n</manifest>");
+            }
             fs.writeFileSync(p, xml, "utf8");
             console.log("Updated AndroidManifest.xml successfully");
           '
@@ -200,5 +203,6 @@ jobs:
             echo "- 獨立沙盒：已脫離 Chrome Cookie 與網站儲存區，100% 離線運作"
             echo "- 安全設定：\`android:allowBackup=false\`（禁止自動雲端備份）"
             echo "- 相機權限：已加入 \`CAMERA\` 權限以支援近場 QR 同步"
+            echo "- 生物辨識：已整合原生 Android Keystore 指紋驗證（\`USE_BIOMETRIC\`）"
             echo "- 提醒：安裝前請備份 \`.safevault.json\` 加密備份檔！"
           } >> "$GITHUB_STEP_SUMMARY"

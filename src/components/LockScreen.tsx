@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Shield,
   Lock,
@@ -30,6 +30,8 @@ import {
 import {
   isBiometricsSupported,
   isBiometricsConfigured,
+  isBiometricsConfiguredAsync,
+  isNativeBiometricsMode,
   authenticateWithBiometrics,
   registerBiometrics,
   generateEmergencyRescueCode,
@@ -83,6 +85,8 @@ export const LockScreen: React.FC<LockScreenProps> = ({
   const [bioAvailable, setBioAvailable] = useState(false);
   const [bioConfigured, setBioConfigured] = useState(false);
   const [enableBioOnSetup, setEnableBioOnSetup] = useState(true);
+  const bioAutoTriggeredRef = useRef(false);
+  const isNativeBio = isNativeBiometricsMode();
 
   // Email Recovery Mode
   const [mode, setMode] = useState<'login' | 'setup' | 'email_recovery' | 'reset_password_after_recovery'>(
@@ -106,22 +110,25 @@ export const LockScreen: React.FC<LockScreenProps> = ({
 
   // Check biometric support on mount
   useEffect(() => {
-    isBiometricsSupported().then(supported => {
-      setBioAvailable(supported);
-      setBioConfigured(isBiometricsConfigured());
-    });
+    Promise.all([isBiometricsSupported(), isBiometricsConfiguredAsync()]).then(
+      ([supported, configured]) => {
+        setBioAvailable(supported);
+        setBioConfigured(supported && configured);
+      }
+    );
 
     if (!isInitialized) {
       setSetupRescueCode(generateEmergencyRescueCode());
     }
   }, [isInitialized]);
 
-  // Attempt biometrics on mount if configured
+  // Attempt biometrics on mount if configured (guard against duplicate triggers in StrictMode)
   useEffect(() => {
-    if (isInitialized && bioConfigured && mode === 'login') {
+    if (isInitialized && bioAvailable && bioConfigured && mode === 'login' && !bioAutoTriggeredRef.current) {
+      bioAutoTriggeredRef.current = true;
       handleBiometricUnlock();
     }
-  }, [bioConfigured, isInitialized, mode]);
+  }, [bioAvailable, bioConfigured, isInitialized, mode]);
 
   // Handle Biometric Unlock
   const handleBiometricUnlock = async () => {
@@ -135,9 +142,12 @@ export const LockScreen: React.FC<LockScreenProps> = ({
           setErrorMsg('生物辨識解鎖成功，但解密金鑰驗證失敗');
         }
         setIsLoading(false);
+      } else {
+        setBioConfigured(isBiometricsConfigured());
       }
     } catch {
       // cancelled by user or not recognized
+      setBioConfigured(isBiometricsConfigured());
     }
   };
 
@@ -338,7 +348,11 @@ export const LockScreen: React.FC<LockScreenProps> = ({
                   className="w-full h-12 px-4 bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200/90 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-3 transition active:scale-[0.98] shadow-xs cursor-pointer"
                 >
                   <Fingerprint className="w-5 h-5 text-sky-600 animate-pulse" />
-                  <span>點擊使用指紋 / FaceID 快速解鎖</span>
+                  <span>
+                    {isNativeBio
+                      ? '使用手機指紋快速解鎖（硬體 Keystore）'
+                      : '點擊使用指紋 / FaceID 快速解鎖'}
+                  </span>
                 </button>
                 <div className="relative flex items-center justify-center">
                   <div className="border-t border-slate-200/80 w-full" />

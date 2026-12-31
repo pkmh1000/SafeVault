@@ -32,7 +32,7 @@ SafeVault 是一款完全不依賴任何雲端伺服器、零外部 API 請求�
 * 🔑 **高規格密碼學防護**：基於 300,000 次 PBKDF2（高迭代雜湊）+ AES-GCM 256 位元對稱加密，符合最新 OWASP 抗暴力破解標準。
 * 🧹 **記憶體與剪貼簿防殘留防護**：鎖定或閒置超時自動觸發 RAM Scrubbing 徹底清空解密資料物件，並即時抹除剪貼簿中的明文密碼。
 * 📱 **近場光學動態 QR 離線傳輸**：更換新手機或跨裝置轉移資料時，免連 Wi-Fi、免配對藍牙，直接使用相機對準動態 QR Code 掃描，純光學完成加密同步。
-* 👆 **生物辨識快速開鎖**：支援系統原生 WebAuthn（Apple Face ID / Touch ID、Android 指紋辨識、Windows Hello），秒開保險庫。
+* 👆 **生物辨識快速開鎖**：獨立 Android APK 內建 **原生 Android Keystore 硬體級指紋解鎖**（`BiometricPrompt` + `CryptoObject`，主密碼絕不存於 `localStorage`）；網頁版／PWA 則支援 WebAuthn（Apple Face ID / Touch ID、Windows Hello）。
 * 🆘 **Email 離線救援憑證**：內建 16 碼緊急金鑰離線救援機制，零知識架構下本機絕不儲存明文金鑰，救援解鎖並重設密碼時保證資料 100% 完整無損還原。
 * 📊 **UTF-8 BOM CSV 匯出與脫敏模式**：支援完整備份或脫敏防窺模式匯出，相容 Windows / Mac Excel 繁體中文，內建深度防公式注入保護。
 

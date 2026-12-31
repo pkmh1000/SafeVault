@@ -59,8 +59,10 @@ import {
 } from '../services/storageService';
 import { PWAInstallButton } from './PWAInstallButton';
 import {
-  isBiometricsSupported,
+  getBiometricsSupportStatus,
   isBiometricsConfigured,
+  isBiometricsConfiguredAsync,
+  isNativeBiometricsMode,
   registerBiometrics,
   disableBiometrics,
   generateEmergencyRescueCode,
@@ -108,6 +110,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [bioSupported, setBioSupported] = useState(false);
   const [bioEnabled, setBioEnabled] = useState(isBiometricsConfigured());
   const [bioStatusMsg, setBioStatusMsg] = useState('');
+  const [bioUnavailableReason, setBioUnavailableReason] = useState<string | null>(null);
+  const isNativeBio = isNativeBiometricsMode();
 
   // Email recovery
   const [recoveryEmail, setRecoveryEmail] = useState(settings.recoveryEmail || '');
@@ -171,10 +175,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [authModalLoading, setAuthModalLoading] = useState(false);
 
   useEffect(() => {
-    isBiometricsSupported().then(supported => {
-      setBioSupported(supported);
-      setBioEnabled(isBiometricsConfigured());
-    });
+    Promise.all([getBiometricsSupportStatus(), isBiometricsConfiguredAsync()]).then(
+      ([status, configured]) => {
+        setBioSupported(status.supported);
+        setBioUnavailableReason(status.supported ? null : status.reason || null);
+        setBioEnabled(status.supported && configured);
+      }
+    );
 
     if (isOpen) {
       getStorageStatus().then(status => setStorageStatus(status));
@@ -378,9 +385,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         setNewGeneratedRescueCode(generatedCode);
       }
 
-      // 4. 若開啟生物辨識，使用新密碼重新註冊
+      // 4. 若開啟生物辨識，使用新密碼重新註冊（若取消則清除舊密碼綁定）
       if (bioEnabled) {
-        await registerBiometrics(newMasterPassword);
+        const rebound = await registerBiometrics(newMasterPassword);
+        if (!rebound) {
+          disableBiometrics();
+          setBioEnabled(false);
+          setBioStatusMsg('主密碼已變更；因取消生物辨識重新綁定，已先關閉快速解鎖。');
+        }
       }
 
       setPwSuccessMsg(
@@ -643,12 +655,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Section: Biometrics */}
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-slate-900 font-bold text-xs">
-                <Fingerprint className="w-4 h-4 text-sky-600" />
+              <div className="flex items-center gap-2 text-slate-900 font-bold text-xs flex-wrap">
+                <Fingerprint className="w-4 h-4 text-sky-600 shrink-0" />
                 <span>生物辨識快速解鎖 (TouchID / FaceID / 指紋)</span>
+                {isNativeBio && (
+                  <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">
+                    Android 硬體 Keystore
+                  </span>
+                )}
               </div>
               {bioSupported ? (
-                <label className="relative inline-flex items-center cursor-pointer">
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
                   <input
                     type="checkbox"
                     checked={bioEnabled}
@@ -658,14 +675,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-sky-600"></div>
                 </label>
               ) : (
-                <span className="text-[10px] text-slate-400 bg-slate-200/60 px-2 py-0.5 rounded">
-                  本機不支援
+                <span className="text-[10px] text-slate-500 bg-slate-200/70 px-2 py-0.5 rounded shrink-0">
+                  {isNativeBio ? '未就緒' : '本機不支援'}
                 </span>
               )}
             </div>
             <p className="text-xs text-slate-500">
-              開啟後每次進入 SafeVault 點擊指紋/FaceID 即可秒開，不需每次手動鍵入複雜密碼。
+              {isNativeBio
+                ? '獨立 APK 採用原生 Android Keystore 硬體金鑰保護，每次指紋解鎖皆需即時驗證，主密碼不存於 localStorage。'
+                : '開啟後每次進入 SafeVault 點擊指紋/FaceID 即可秒開，不需每次手動鍵入複雜密碼。'}
             </p>
+            {!bioSupported && bioUnavailableReason && (
+              <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1.5">
+                {bioUnavailableReason}
+              </p>
+            )}
             {bioStatusMsg && (
               <p className="text-xs text-sky-700 font-medium">{bioStatusMsg}</p>
             )}
